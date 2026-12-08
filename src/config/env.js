@@ -1,0 +1,42 @@
+const dotenv = require('dotenv');
+const path = require('path');
+
+dotenv.config({ path: path.resolve(__dirname, '../../.env') });
+
+const cloudinaryCloudName = process.env.CLOUDINARY_CLOUD_NAME || '';
+const cloudinaryApiKey = process.env.CLOUDINARY_API_KEY || '';
+const cloudinaryApiSecret = process.env.CLOUDINARY_API_SECRET || '';
+
+const env = {
+  nodeEnv: process.env.NODE_ENV || 'development',
+  isVercel: Boolean(process.env.VERCEL),
+  port: parseInt(process.env.PORT || '4000', 10),
+  databaseUrl:
+    process.env.DATABASE_URL || 'postgres://postgres:postgres@localhost:5432/photo_booking',
+  dbSsl:
+    process.env.DB_SSL === 'true' ||
+    (process.env.DATABASE_URL || '').includes('supabase.co') ||
+    (process.env.DATABASE_URL || '').includes('supabase.com'),
+  jwtSecret: process.env.JWT_SECRET || 'dev_fallback_secret_change_me',
+  jwtExpiresIn: process.env.JWT_EXPIRES_IN || '1d',
+  clientUrl: process.env.CLIENT_URL || 'http://localhost:5173',
+  adminUrl: process.env.ADMIN_URL || 'http://localhost:5174',
+  serverPublicUrl: process.env.SERVER_PUBLIC_URL || 'http://localhost:4000',
+  cloudinary: {
+    enabled: Boolean(cloudinaryCloudName && cloudinaryApiKey && cloudinaryApiSecret),
+    cloudName: cloudinaryCloudName,
+    apiKey: cloudinaryApiKey,
+    apiSecret: cloudinaryApiSecret,
+    folder: process.env.CLOUDINARY_FOLDER || 'photo-booking',
+  },
+  smtp: {
+    host: process.env.SMTP_HOST || '',
+    port: parseInt(process.env.SMTP_PORT || '1025', 10),
+    user: process.env.SMTP_USER || '',
+    pass: process.env.SMTP_PASS || '',
+  },
+  mailFrom: process.env.MAIL_FROM || 'Studio Foto <no-reply@studio.test>',
+  tz: process.env.TZ || 'Asia/Jakarta',
+};
+
+module.exports = env;
