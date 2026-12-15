@@ -214,7 +214,7 @@ Backend ini sudah dilengkapi `api/index.js` dan `vercel.json`, sehingga bisa lan
 
 ### 3. Environment Variables Wajib di Vercel
 - **Project `server`** (Root Directory: `server`):
-  `DATABASE_URL`, `DB_SSL=true`, `JWT_SECRET`, `CLIENT_URL=https://client-anda.vercel.app`, `ADMIN_URL=https://admin-anda.vercel.app`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, serta SMTP production (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`).
+  `DATABASE_URL`, `DB_SSL=true`, `JWT_SECRET`, `CLIENT_URL=https://client-anda.vercel.app`, `ADMIN_URL=https://admin-anda.vercel.app`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, serta SMTP production (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`). Untuk timezone, `TZ` (atau `APP_TZ`) default-nya otomatis aman ke `Asia/Jakarta` meskipun runtime Vercel mengisi `TZ=:UTC`.
 - **Project `client`** (Root Directory: `client`):
   `VITE_API_URL=https://api-anda.vercel.app/api`
 - **Project `admin`** (Root Directory: `admin`):
@@ -231,6 +231,7 @@ Backend ini sudah dilengkapi `api/index.js` dan `vercel.json`, sehingga bisa lan
   npm run migrate
   npm run seed
   ```
+- **Error `RangeError: Invalid time zone specified: :UTC` di Vercel**: terjadi jika runtime serverless mengatur `TZ=:UTC` (format POSIX yang ditolak `Intl`/`dayjs`). Server sudah otomatis menormalkan `TZ` (atau `APP_TZ`) ke `Asia/Jakarta` jika bernilai `:UTC` atau tidak valid; Anda tetap dapat menyetel `APP_TZ=Asia/Jakarta` secara eksplisit di Vercel bila diperlukan.
 - **Error PowerShell `running scripts is disabled` saat menjalankan `npm`**: jalankan via `npm.cmd` (mis. `npm.cmd run migrate`).
 
 ---

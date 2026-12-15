@@ -10,7 +10,11 @@ dayjs.extend(timezone);
 dayjs.locale('id');
 
 function nowJakarta() {
-  return dayjs().tz(env.tz);
+  try {
+    return dayjs().tz(env.tz);
+  } catch (_err) {
+    return dayjs().tz('Asia/Jakarta');
+  }
 }
 
 function formatIDR(amount) {

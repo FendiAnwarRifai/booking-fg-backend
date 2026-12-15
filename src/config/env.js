@@ -7,6 +7,20 @@ const cloudinaryCloudName = process.env.CLOUDINARY_CLOUD_NAME || '';
 const cloudinaryApiKey = process.env.CLOUDINARY_API_KEY || '';
 const cloudinaryApiSecret = process.env.CLOUDINARY_API_SECRET || '';
 
+function resolveTimeZone() {
+  const raw = (process.env.APP_TZ || process.env.TZ || '').trim();
+  // Vercel/AWS Lambda sets TZ=":UTC" by default (POSIX format rejected by Intl/dayjs)
+  if (!raw || raw.startsWith(':')) {
+    return 'Asia/Jakarta';
+  }
+  try {
+    Intl.DateTimeFormat(undefined, { timeZone: raw });
+    return raw;
+  } catch (_err) {
+    return 'Asia/Jakarta';
+  }
+}
+
 const env = {
   nodeEnv: process.env.NODE_ENV || 'development',
   isVercel: Boolean(process.env.VERCEL),
@@ -36,7 +50,7 @@ const env = {
     pass: process.env.SMTP_PASS || '',
   },
   mailFrom: process.env.MAIL_FROM || 'Studio Foto <no-reply@studio.test>',
-  tz: process.env.TZ || 'Asia/Jakarta',
+  tz: resolveTimeZone(),
 };
 
 module.exports = env;
