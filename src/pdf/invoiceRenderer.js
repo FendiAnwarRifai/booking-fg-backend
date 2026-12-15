@@ -97,7 +97,7 @@ async function renderInvoicePdf({ booking, business = {}, qris = {}, template = 
 
     const doc = new PDFDocument({
       size: paper,
-      margin: 44,
+      margins: { top: 44, bottom: 20, left: 44, right: 44 },
       info: {
         Title: `${template.title || 'INVOICE'} ${booking.booking_code}`,
         Author: business.name || 'Photography Studio',
@@ -428,11 +428,20 @@ async function renderInvoicePdf({ booking, business = {}, qris = {}, template = 
 
     y += 28;
 
+    const footerText =
+      template.footer_text || 'Terima kasih telah mempercayakan momen Anda kepada kami.';
+    doc.font('Helvetica').fontSize(8);
+    const footerTextHeight = Math.ceil(
+      doc.heightOfString(footerText, { width: contentWidth, align: 'center' })
+    );
+    const footerY = doc.page.height - Math.max(44, footerTextHeight + 28);
+    const footerDividerY = footerY - 10;
+
     // QRIS Payment Block (when method is QRIS, unpaid/waiting, and show_qris is true)
     if (shouldShowQris) {
       const qrisBoxHeight = qrisBuffer ? 128 : 58;
 
-      if (y + qrisBoxHeight > doc.page.height - 130) {
+      if (y + qrisBoxHeight > footerDividerY - 16) {
         doc.addPage();
         y = margin;
       }
@@ -481,12 +490,22 @@ async function renderInvoicePdf({ booking, business = {}, qris = {}, template = 
     // Terms & Conditions + Optional Signature
     const terms = Array.isArray(template.terms) ? template.terms.filter(Boolean) : [];
     if (terms.length > 0 || template.show_signature) {
-      if (y + 110 > doc.page.height - 70) {
+      const termsWidth = template.show_signature ? contentWidth - 180 : contentWidth;
+      let termsHeight = 0;
+      if (terms.length > 0) {
+        doc.font('Helvetica').fontSize(8);
+        termsHeight = 14;
+        terms.forEach((term, idx) => {
+          termsHeight +=
+            doc.heightOfString(`${idx + 1}. ${term}`, { width: termsWidth, lineGap: 2 }) + 3;
+        });
+      }
+      const bottomBlockHeight = Math.max(termsHeight, template.show_signature ? 82 : 0);
+
+      if (y + bottomBlockHeight > footerDividerY - 12) {
         doc.addPage();
         y = margin;
       }
-
-      const termsWidth = template.show_signature ? contentWidth - 180 : contentWidth;
 
       if (terms.length > 0) {
         doc
@@ -534,10 +553,9 @@ async function renderInvoicePdf({ booking, business = {}, qris = {}, template = 
     }
 
     // Footer at bottom of page
-    const footerY = doc.page.height - 52;
     doc
-      .moveTo(margin, footerY - 8)
-      .lineTo(pageWidth - margin, footerY - 8)
+      .moveTo(margin, footerDividerY)
+      .lineTo(pageWidth - margin, footerDividerY)
       .lineWidth(0.5)
       .stroke('#E5E5E5');
 
@@ -545,12 +563,11 @@ async function renderInvoicePdf({ booking, business = {}, qris = {}, template = 
       .fillColor('#777777')
       .font('Helvetica')
       .fontSize(8)
-      .text(
-        template.footer_text || 'Terima kasih telah mempercayakan momen Anda kepada kami.',
-        margin,
-        footerY,
-        { width: contentWidth, align: 'center' }
-      );
+      .text(footerText, margin, footerY, {
+        width: contentWidth,
+        align: 'center',
+        height: footerTextHeight + 4,
+      });
 
     doc.end();
   });
