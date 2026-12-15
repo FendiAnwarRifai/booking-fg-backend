@@ -114,6 +114,10 @@ const paymentUpdateSchema = z.object({
   confirm_booking: z.boolean().optional(),
 });
 
+const cleanSampleSchema = z.object({
+  include_categories: z.boolean().optional().default(false),
+});
+
 // Dashboard
 router.get('/dashboard', adminController.getDashboard);
 
@@ -215,5 +219,15 @@ router.post('/uploads/:type', dynamicUploader.single('file'), adminController.up
 
 // Clients
 router.get('/clients', adminController.listClients);
+
+// Database Management
+router.get('/database/status', adminController.getDatabaseStatus);
+router.post('/database/sync', adminController.syncDatabase);
+router.post('/database/seed-sample', adminController.seedSampleDatabase);
+router.post(
+  '/database/clean-sample',
+  validate(cleanSampleSchema),
+  adminController.cleanSampleDatabase
+);
 
 module.exports = router;

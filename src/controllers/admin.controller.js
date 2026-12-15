@@ -21,6 +21,8 @@ const slotService = require('../services/slot.service');
 const bookingService = require('../services/booking.service');
 const invoiceService = require('../services/invoice.service');
 const exportService = require('../services/export.service');
+const databaseService = require('../services/database.service');
+const seedService = require('../services/seed.service');
 const { dayjs, nowJakarta, sendSuccess } = require('../utils/format');
 
 // ======================== DASHBOARD ========================
@@ -1187,6 +1189,56 @@ async function listClients(req, res, next) {
   }
 }
 
+// ======================== DATABASE MANAGEMENT ========================
+async function getDatabaseStatus(req, res, next) {
+  try {
+    const status = await databaseService.inspectSchema();
+    return sendSuccess(res, status);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function syncDatabase(req, res, next) {
+  try {
+    const runMigrations = req.body?.run_migrations !== false;
+    const result = await databaseService.syncModels({ runMigrations });
+    return sendSuccess(res, result, 'Sinkronisasi model & skema selesai');
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function seedSampleDatabase(req, res, next) {
+  try {
+    await databaseService.ensureSchemaReady();
+    const result = await seedService.seedSampleData({ mode: 'merge' });
+    const status = await databaseService.inspectSchema();
+    return sendSuccess(
+      res,
+      { ...result, status },
+      'Migrasi data sample selesai tanpa menimpa data yang sudah ada'
+    );
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function cleanSampleDatabase(req, res, next) {
+  try {
+    const includeCategories = Boolean(req.body?.include_categories);
+    const result = await seedService.cleanSampleData({ includeCategories });
+    const status = await databaseService.inspectSchema();
+    return sendSuccess(
+      res,
+      { ...result, status },
+      'Pembersihan data sample selesai'
+    );
+  } catch (err) {
+    return next(err);
+  }
+}
+
 module.exports = {
   getDashboard,
   listCategories,
@@ -1231,4 +1283,8 @@ module.exports = {
   previewInvoiceTemplate,
   uploadAsset,
   listClients,
+  getDatabaseStatus,
+  syncDatabase,
+  seedSampleDatabase,
+  cleanSampleDatabase,
 };

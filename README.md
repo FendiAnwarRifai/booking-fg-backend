@@ -66,6 +66,9 @@ PORT=4000
 DATABASE_URL=postgres://postgres:postgres@localhost:5432/photo_booking
 JWT_SECRET=ganti_dengan_secret_panjang_minimal_32_karakter
 JWT_EXPIRES_IN=1d
+# Mode autentikasi client: password | google | both
+AUTH_MODE=password
+GOOGLE_CLIENT_ID=
 CLIENT_URL=http://localhost:5173
 ADMIN_URL=http://localhost:5174
 SERVER_PUBLIC_URL=http://localhost:4000
@@ -75,6 +78,7 @@ SMTP_USER=
 SMTP_PASS=
 MAIL_FROM="Studio Foto <no-reply@studio.test>"
 TZ=Asia/Jakarta
+AUTO_SYNC_SCHEMA=true
 ```
 
 > Saat development dengan `docker compose up -d`, email invoice akan tertangkap di **Mailpit UI** (`http://localhost:8025`). Jika `SMTP_HOST` dikosongkan, email dicatat ke console (`jsonTransport`).
@@ -119,7 +123,7 @@ server/
     ├── middlewares/            # auth, validate, error, upload, rateLimit
     ├── routes/                 # auth, public, client, admin
     ├── controllers/
-    ├── services/               # slot, booking, invoice, export, storage, mail
+    ├── services/               # slot, booking, invoice, export, storage, mail, database, seed
     ├── pdf/                    # invoiceRenderer.js (PDFKit)
     └── utils/                  # format, bookingCode, dynamicForm
 ```
@@ -145,10 +149,12 @@ Format response standar:
 
 ### Health & Auth
 - `GET /api/health` — Cek status API
-- `POST /api/auth/register` — Registrasi akun client
-- `POST /api/auth/login` — Login (`role` opsional: `client` / `admin`)
+- `GET /api/auth/config` — Mengambil konfigurasi mode autentikasi client (`auth_mode`, `google_enabled`, `google_client_id`)
+- `POST /api/auth/register` — Registrasi akun client (dinonaktifkan bila `AUTH_MODE=google`)
+- `POST /api/auth/login` — Login (`role` opsional: `client` / `admin`; role `admin` tetap dapat login dengan email/password meskipun `AUTH_MODE=google`)
+- `POST /api/auth/google` — Login / auto-register client menggunakan Google ID Token (`credential`)
 - `GET /api/auth/me` — Profil user aktif (Bearer JWT)
-- `PATCH /api/auth/me` — Ubah nama, telepon, atau password
+- `PATCH /api/auth/me` — Ubah nama, telepon, atau password (akun Google tanpa password lokal tidak menggunakan ubah password)
 
 ### Public (Tanpa Login)
 - `GET /api/public/categories` — Daftar kategori aktif beserta paket harga & `min_price`
@@ -185,6 +191,10 @@ Format response standar:
 - `GET /settings`, `GET/PUT /settings/:key`, `POST /settings/invoice_template/preview` — Pengaturan bisnis, QRIS, aturan booking & preview PDF template invoice
 - `POST /uploads/:type` — Upload aset (`qris`, `logo`, `poster`; field `file`, auto-convert WebP ke lokal/Cloudinary)
 - `GET /clients` — Daftar klien beserta ringkasan booking & total pembayaran
+- `GET /database/status` — Inspeksi status 11 model Sequelize terhadap skema PostgreSQL & file migrasi (`SequelizeMeta`)
+- `POST /database/sync` — Sinkronisasi skema non-destruktif (buat tabel baru, tambah kolom baru, selaraskan tipe aman, catat/jalankan migrasi tertunda, dan skip yang sudah sesuai tanpa hapus data)
+- `POST /database/seed-sample` — Sisipkan data sample secara non-destruktif (lewati entri yang sudah ada)
+- `POST /database/clean-sample` — Bersihkan hanya data sample secara selektif (opsi `include_categories`, tetap melindungi data asli & akun admin)
 
 ---
 
@@ -212,9 +222,24 @@ Backend ini sudah dilengkapi `api/index.js` dan `vercel.json`, sehingga bisa lan
   - `CLOUDINARY_FOLDER=photo-booking` *(opsional)*
 - Di local dev, cukup kosongkan env Cloudinary — file WebP akan tersimpan lokal di `server/uploads/`.
 
-### 3. Environment Variables Wajib di Vercel
+### 3. Google Sign-In Opsional (`AUTH_MODE` & `GOOGLE_CLIENT_ID`)
+- Atur mode login/register client cukup dari env backend (`server/.env` atau Vercel Environment Variables):
+  - `AUTH_MODE=password` *(default)*: login & daftar pakai email + password.
+  - `AUTH_MODE=google`: halaman `/login` & `/register` di client otomatis berubah ke tombol **Google Sign-In** saja (akun client otomatis dibuat saat pertama kali masuk; admin tetap bisa login ke Admin Panel memakai email/password).
+  - `AUTH_MODE=both`: menampilkan Google Sign-In sekaligus form email/password.
+- Cara mendapatkan `GOOGLE_CLIENT_ID`:
+  1. Buka **Google Cloud Console → APIs & Services → Credentials → Create Credentials → OAuth client ID** (Application type: **Web application**).
+  2. Pada **Authorized JavaScript origins**, tambahkan origin aplikasi client Anda, misalnya `http://localhost:5173` dan `https://client-anda.vercel.app`.
+  3. Salin **Client ID** ke `GOOGLE_CLIENT_ID=...` di `server`.
+  4. Jalankan `npm run migrate` agar kolom `google_id`, `auth_provider`, `avatar_url`, dan nullable `password_hash` diterapkan ke tabel `users`.
+
+### 4. Auto-Sync Skema Non-Destruktif (`AUTO_SYNC_SCHEMA`)
+- Secara default (`AUTO_SYNC_SCHEMA=true`), server otomatis memeriksa & menyinkronkan tabel/kolom baru dari model Sequelize serta merekonsiliasi `SequelizeMeta` sekali pada saat cold start. Tabel/kolom yang sudah sesuai dilewati tanpa error maupun kehilangan data, sehingga halaman web tetap berjalan lancar meski ada model/kolom tambahan sebelum `npm run migrate` dijalankan manual.
+- Admin juga dapat memicu sync, melihat status model & migrasi, mengisi data sample (*merge*), dan membersihkan data sample melalui **Admin Panel → Database (`/database`)**.
+
+### 5. Environment Variables Wajib di Vercel
 - **Project `server`** (Root Directory: `server`):
-  `DATABASE_URL`, `DB_SSL=true`, `JWT_SECRET`, `CLIENT_URL=https://client-anda.vercel.app`, `ADMIN_URL=https://admin-anda.vercel.app`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, serta SMTP production (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`). Untuk timezone, `TZ` (atau `APP_TZ`) default-nya otomatis aman ke `Asia/Jakarta` meskipun runtime Vercel mengisi `TZ=:UTC`.
+  `DATABASE_URL`, `DB_SSL=true`, `JWT_SECRET`, `AUTH_MODE` (`password` / `google` / `both`), `GOOGLE_CLIENT_ID` *(jika pakai Google)*, `CLIENT_URL=https://client-anda.vercel.app`, `ADMIN_URL=https://admin-anda.vercel.app`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, serta SMTP production (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`). Untuk timezone, `TZ` (atau `APP_TZ`) default-nya otomatis aman ke `Asia/Jakarta` meskipun runtime Vercel mengisi `TZ=:UTC`.
 - **Project `client`** (Root Directory: `client`):
   `VITE_API_URL=https://api-anda.vercel.app/api`
 - **Project `admin`** (Root Directory: `admin`):
@@ -231,7 +256,8 @@ Backend ini sudah dilengkapi `api/index.js` dan `vercel.json`, sehingga bisa lan
   npm run migrate
   npm run seed
   ```
-- **Error `RangeError: Invalid time zone specified: :UTC` di Vercel**: terjadi jika runtime serverless mengatur `TZ=:UTC` (format POSIX yang ditolak `Intl`/`dayjs`). Server sudah otomatis menormalkan `TZ` (atau `APP_TZ`) ke `Asia/Jakarta` jika bernilai `:UTC` atau tidak valid; Anda tetap dapat menyetel `APP_TZ=Asia/Jakarta` secara eksplisit di Vercel bila diperlukan.
+- **Error `RangeError: Invalid time zone specified: :UTC` di Vercel**: terjadi jika runtime serverless mengatur `TZ=:UTC` (format POSIX yang ditolak `Intl`/`dayjs`). Server sudah otomatis menormalkan `TZ` (atau `APP_TZ`) ke `Asia/Jakarta` jika bernilai `:UTC` atau tidak valid; Anda tetap dapat menyetel `APP_TZ=Asia/Jakarta
+AUTO_SYNC_SCHEMA=true` secara eksplisit di Vercel bila diperlukan.
 - **Error PowerShell `running scripts is disabled` saat menjalankan `npm`**: jalankan via `npm.cmd` (mis. `npm.cmd run migrate`).
 
 ---

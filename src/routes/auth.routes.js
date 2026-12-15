@@ -20,6 +20,10 @@ const loginSchema = z.object({
   role: z.enum(['client', 'admin']).optional(),
 });
 
+const googleLoginSchema = z.object({
+  credential: z.string().min(10, 'Token Google tidak valid'),
+});
+
 const updateProfileSchema = z
   .object({
     name: z.string().min(2, 'Nama minimal 2 karakter').max(120).optional(),
@@ -32,8 +36,10 @@ const updateProfileSchema = z
     path: ['current_password'],
   });
 
+router.get('/config', authController.getAuthConfig);
 router.post('/register', authRateLimiter, validate(registerSchema), authController.register);
 router.post('/login', authRateLimiter, validate(loginSchema), authController.login);
+router.post('/google', authRateLimiter, validate(googleLoginSchema), authController.googleLogin);
 router.get('/me', requireAuth, authController.me);
 router.patch('/me', requireAuth, validate(updateProfileSchema), authController.updateProfile);
 

@@ -5,6 +5,7 @@ const path = require('path');
 const env = require('./config/env');
 const { apiRateLimiter } = require('./middlewares/rateLimit');
 const { notFoundHandler, errorHandler } = require('./middlewares/error');
+const databaseService = require('./services/database.service');
 
 const authRoutes = require('./routes/auth.routes');
 const publicRoutes = require('./routes/public.routes');
@@ -55,6 +56,16 @@ app.get('/api/health', (req, res) => {
 
 // Rate limit on API routes
 app.use('/api', apiRateLimiter);
+
+// Auto-sync schema guard on cold start (non-destructive; skipped if AUTO_SYNC_SCHEMA=false)
+app.use('/api', async (req, res, next) => {
+  try {
+    await databaseService.ensureSchemaReady();
+    return next();
+  } catch (err) {
+    return next(err);
+  }
+});
 
 // Routes
 app.use('/api/auth', authRoutes);
